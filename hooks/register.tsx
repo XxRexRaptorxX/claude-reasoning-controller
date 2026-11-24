@@ -53,28 +53,72 @@ const pending = atom({ plugin: 'reasoning-controller', key: 'pending' } as const
 // The settings pane: one row of buttons per choice field, one toggle per
 // switch. A press reaches the `ui.press` hook below by the button's key
 // (`<field>:<value>`, `<field>:toggle`, `close`); the buttons hold no handler.
-type PaneRow = { field: Field; title: string; options: readonly string[]; labelOf: (o: string) => string }
+type PaneRow = {
+  field: Field
+  title: string
+  /** One or two short lines: what the setting does. */
+  help: string
+  options: readonly string[]
+  labelOf: (o: string) => string
+}
 
 const PANE_ROWS: readonly PaneRow[] = [
-  { field: 'mode', title: 'Working mode', options: MODES, labelOf: o => MODE_LABEL[o as keyof typeof MODE_LABEL] ?? o },
-  { field: 'maxLevel', title: 'Max level', options: MAX_CHOICES, labelOf: o => o.toUpperCase() },
-  { field: 'minLevel', title: 'Min level', options: MIN_CHOICES, labelOf: o => o.toUpperCase() },
+  {
+    field: 'mode',
+    title: 'Working mode',
+    help: 'How the level is chosen. AUTO: as each task needs. SPEED: one level lower, at most HIGH. QUALITY: one level higher, at least MEDIUM. MANUAL: always the level below.',
+    options: MODES,
+    labelOf: o => MODE_LABEL[o as keyof typeof MODE_LABEL] ?? o,
+  },
+  {
+    field: 'maxLevel',
+    title: 'Max level',
+    help: 'The highest level the controller may choose on its own. Caps cost and time; XHIGH means "never MAX".',
+    options: MAX_CHOICES,
+    labelOf: o => o.toUpperCase(),
+  },
+  {
+    field: 'minLevel',
+    title: 'Min level',
+    help: 'The lowest level it may choose. Raise it if simple tasks come out too short.',
+    options: MIN_CHOICES,
+    labelOf: o => o.toUpperCase(),
+  },
   {
     field: 'manualLevel',
     title: 'Level in MANUAL mode',
+    help: 'Only used in MANUAL: this fixed level for every task, or /effort to leave the session level alone.',
     options: MANUAL_CHOICES,
     labelOf: o => (o === 'session' ? '/effort' : o.toUpperCase()),
   },
-  { field: 'aiClassification', title: 'AI classification (small model)', options: AI_MODES, labelOf: o => o },
+  {
+    field: 'aiClassification',
+    title: 'AI classification (small model)',
+    help: "Asks Claude Code's small, fast model for the level. unclear: only when the local analysis is unsure. always: for every task (a little slower). off: local analysis only.",
+    options: AI_MODES,
+    labelOf: o => o,
+  },
 ]
 
 type ToggleField = 'autoEscalation' | 'showDecision' | 'showStatusLine' | 'learnFromOverrides'
 
-const PANE_TOGGLES: readonly { field: ToggleField; title: string }[] = [
-  { field: 'autoEscalation', title: 'Automatic escalation' },
-  { field: 'showDecision', title: 'Show decision' },
-  { field: 'showStatusLine', title: 'Show the status line' },
-  { field: 'learnFromOverrides', title: 'Learn from my overrides' },
+const PANE_TOGGLES: readonly { field: ToggleField; title: string; help: string }[] = [
+  {
+    field: 'autoEscalation',
+    title: 'Automatic escalation',
+    help: 'Raises the level for the rest of a task after 3 failed tool calls, or when Claude asks for more reasoning.',
+  },
+  {
+    field: 'showDecision',
+    title: 'Show decision',
+    help: 'Writes the detected task, the level and a short reason into the chat before each task.',
+  },
+  { field: 'showStatusLine', title: 'Show the status line', help: 'The line with mode, reasoning meter and limit.' },
+  {
+    field: 'learnFromOverrides',
+    title: 'Learn from my overrides',
+    help: 'After 3 overrides in the same direction for a kind of task, that kind runs one level higher or lower.',
+  },
 ]
 
 /** Colour per level on the status line: cool to hot, by theme key. */
@@ -470,6 +514,7 @@ export const register: Register = (on, options) => {
         {PANE_ROWS.map(row => (
           <Box flexDirection="column">
             <Text bold>{row.title}</Text>
+            <Text dimColor>{row.help}</Text>
             <Box flexDirection="row" flexWrap="wrap">
               {row.options.map(o => (
                 <Button
@@ -483,8 +528,9 @@ export const register: Register = (on, options) => {
           </Box>
         ))}
         {PANE_TOGGLES.map(t => (
-          <Box flexDirection="row">
+          <Box flexDirection="column">
             <Button key={`${t.field}:toggle`} label={`${settings[t.field] ? '[x]' : '[ ]'} ${t.title}`} plain onPress={handledByPressHook} />
+            <Text dimColor>{'    ' + t.help}</Text>
           </Box>
         ))}
         <Text dimColor>

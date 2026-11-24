@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.8.1 – 2026-11-24
+
+- Settings pane: a short explanation under every setting says what it does.
+- 173 tests.
+
 ## 0.8.0 – 2026-11-19
 
 - Working mode and cost/time priority are one setting now: **AUTO**, **SPEED** (one level lower, at most HIGH), **QUALITY** (one level higher, at least MEDIUM) and **MANUAL**. The priority setting, `/reasoning priority` and the BALANCED mode are gone; for "never MAX" set `/reasoning max-level xhigh`. A stored BALANCED mode reads as AUTO.

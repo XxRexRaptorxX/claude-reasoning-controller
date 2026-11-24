@@ -536,3 +536,16 @@ test('by default ("unclear") the small model is asked only for unclear tasks', a
   expect(asked).toBe(1)
   expect(sent.map(s => s.effort)).toEqual(['low', 'medium'])
 })
+
+test('the settings pane explains every setting', async ($, on) => {
+  engine(on, [], [])
+  await startSession($)
+  for (const surface of ['terminal', 'desktop'] as const) {
+    const ui = await $.ui.mount({ ...PANE, surface } as never)
+    expect(await ui.find({ type: 'Text', text: /^How the level is chosen/ })).toBeDefined()
+    expect(await ui.find({ type: 'Text', text: /The highest level the controller may choose/ })).toBeDefined()
+    expect(await ui.find({ type: 'Text', text: /small, fast model/ })).toBeDefined()
+    expect(await ui.find({ type: 'Text', text: /after 3 failed tool calls/ })).toBeDefined()
+    await ui.unmount()
+  }
+})
