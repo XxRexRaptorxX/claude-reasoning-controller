@@ -84,7 +84,7 @@ const CATEGORIES: readonly CategoryDef[] = [
   },
   {
     id: 'trivial_edit',
-    test: /\b(umbenenn\w*|benenne\b.*\bum\b|rename\w*|tippfehler\w*|typos?|rechtschreib\w*|formatier\w*|einrueck\w*|indent\w*|kommentare? (hinzufueg|ergaenz)\w*|add (a )?comments?|sortier\w* (die )?imports|sort imports|(entferne|loesche) (den |die |das )?(unbenutzt|ungenutzt)\w*|remove unused|(loesche|entferne) (diese|die) zeile|delete (this|the) line|aendere (den|die|das) (text|wert|namen|farbe|label)|change the (text|value|name|color|label))\b/,
+    test: /\b(umbenenn\w*|benenne\b.*\bum\b|rename\w*|tippfehler\w*|typos?|rechtschreib\w*|formatier\w*|einrueck\w*|indent\w*|kommentare? (hinzufueg|ergaenz)\w*|add (a )?comments?|sortier\w* (die )?imports|sort imports|(entferne|loesche) (den |die |das )?(unbenutzt|ungenutzt)\w*|remove unused|(loesche|entferne) (diese|die) zeile|delete (this|the) line|aendere (den|die|das) (text|wert|namen|farbe|label)|change the (text|value|name|color|label)|(aender\w*|setze|change|set|update)( \S+){0,3} (wert|werte|konstante\w*|values?|constants?|defaults?|default-?wert|timeout|port)|(setze|set) [\w.$-]+ (auf|to) \S+)\b/,
     base: ZERO,
     label: 'Small, well-defined change',
     trivial: true,
@@ -149,7 +149,7 @@ const CATEGORIES: readonly CategoryDef[] = [
   },
   {
     id: 'refactor_arch',
-    test: /\b(refactor\w*|refaktor\w*|umstrukturier\w*|restrukturier\w*|architektur\w*|architecture|architectur\w*|redesign\w*|neu (strukturier|aufbau|gestalt)\w*|modularisier\w*|migrier\w*|migration|portier\w*|port (to|from)|umstell\w*|rewrite|neu schreiben)\b/,
+    test: /\b(refactor\w*|refaktor\w*|umstrukturier\w*|restrukturier\w*|architektur\w*|architecture|architectur\w*|redesign\w*|neu (strukturier|aufbau|gestalt)\w*|modularisier\w*|migrier\w*|migration|portier\w*|^port (this|the|it|my|our|everything)\b|umstell\w*|rewrite|neu schreiben)\b/,
     base: d(2, 2, 2, 1, 2, 1, 2),
     label: 'Architecture/refactoring',
   },
@@ -423,6 +423,27 @@ function traitsFor(dims: Dims, effectiveScope: number, words: number): string[] 
     t.push(dims.scope >= 1 && effectiveScope < 1 ? 'long, but simple' : 'clear, well-scoped task')
   }
   return t
+}
+
+/** Task types that are simple by nature when nothing in the prompt says otherwise. */
+const SIMPLE_KINDS: readonly Category[] = ['greeting', 'question', 'trivial_edit', 'routine']
+
+/**
+ * A clearly simple task: a short question, a git or other routine command, a
+ * rename or a value change, recognised with confidence and with no sign of
+ * difficulty, risk or a demand for correctness. Such a task keeps the lowest
+ * level even in QUALITY mode: more reasoning would not make it better.
+ */
+export function isClearlySimple(a: Analysis): boolean {
+  return (
+    !a.isContinuation &&
+    SIMPLE_KINDS.includes(a.category) &&
+    a.confidence >= 0.6 &&
+    a.dims.complexity === 0 &&
+    a.dims.risk === 0 &&
+    a.dims.correctness <= 1 &&
+    a.score < THRESHOLDS[0]
+  )
 }
 
 /**

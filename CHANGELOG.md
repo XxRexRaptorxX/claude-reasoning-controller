@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.9.0 – 2026-12-01
+
+- QUALITY is smarter: clearly simple tasks (a short question, a git or other routine command, a rename or a value/constant change) stay at the lowest level instead of being raised. Decided by the local analysis, no AI call needed. Your own min level and rules still apply.
+- Value and constant changes ("set TIMEOUT to 30", "ändere den Wert von …", "change the default port to 8080") are recognised as small, well-defined edits.
+- Fix: "port to" in a sentence such as "change the default port to 8080" no longer counts as porting code.
+- Status line: shows the AI classification setting at the end (`AI UNCLEAR`, `AI ALWAYS`, or a dim `AI OFF`).
+- effort-cycle: a Ctrl+↑/↓ pick now also survives on Claude Code 2.1.331 and later, where effort-cycle runs beneath this mod.
+- 178 tests.
+
 ## 0.8.1 – 2026-11-24
 
 - Settings pane: a short explanation under every setting says what it does.

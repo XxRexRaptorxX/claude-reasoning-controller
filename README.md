@@ -8,10 +8,10 @@ The goal is not maximum reasoning. The goal is the effort a task needs: quick an
 
 
 ```
-Mode ◆ AUTO  ·  Reasoning ▰▰▰▱▱ HIGH  ·  Limit MAX
+Mode ◆ AUTO  ·  Reasoning ▰▰▰▱▱ HIGH  ·  Limit MAX  ·  AI UNCLEAR
 ```
 
-The icon shows the working mode: ◆ AUTO, ⚡ SPEED, ★ QUALITY, ✋ MANUAL. The meter and the level use the same colours as effort-cycle's meter: LOW grey, MEDIUM green, HIGH yellow, XHIGH orange, MAX red. A next-task level shows as `·  Next MAX`, a minimum as `Limit MEDIUM–MAX`.
+The icon shows the working mode: ◆ AUTO, ⚡ SPEED, ★ QUALITY, ✋ MANUAL. The meter and the level use the same colours as effort-cycle's meter: LOW grey, MEDIUM green, HIGH yellow, XHIGH orange, MAX red. A next-task level shows as `·  Next MAX`, a minimum as `Limit MEDIUM–MAX`; `AI` shows the AI classification setting (UNCLEAR, ALWAYS or OFF).
 
 - **Terminal:** at the left of the hint line under the prompt, before Claude Code's own hint. **Click** "Mode ◆ AUTO" to open the settings, or **click the reasoning meter** to pick the next task's level (auto → LOW → MEDIUM → HIGH → XHIGH → MAX → auto).
 - **Desktop app:** at the left of the band above the input (the desktop app keeps the footer under the input for its own controls). There the line is plain text so that spacing and colours stay right, with a small **⚙ button** before it that opens the settings; pick the next task's level with `/reasoning <level>`.
@@ -55,7 +55,7 @@ Claude Code raises the `turn.step` event before every model request, with the `e
 | `/reasoning` | Status, last decision, statistics |
 | `/reasoning high` | `high` for the **next task only**; takes precedence over AUTO and min/max |
 | `/reasoning auto` | Discard a pending override |
-| `/reasoning mode auto\|speed\|quality\|manual` | Working mode: AUTO as analysed; SPEED one level lower, at most HIGH; QUALITY one level higher, at least MEDIUM; MANUAL a fixed level |
+| `/reasoning mode auto\|speed\|quality\|manual` | Working mode: AUTO as analysed; SPEED one level lower, at most HIGH; QUALITY one level higher, at least MEDIUM, while clearly simple tasks (a short question, a git command, a rename or value change) stay LOW; MANUAL a fixed level |
 | `/reasoning max-level medium\|high\|xhigh\|max` | Upper limit |
 | `/reasoning min-level low\|medium\|high` | Lower limit |
 | `/reasoning manual session\|low…max` | Level in MANUAL mode (`session` = leave `/effort` alone) |
@@ -159,7 +159,7 @@ The mod adds one tool, `request_more_reasoning` (listed as `mcp__reasoning-contr
 | `tool.call` (`request_more_reasoning`) | Answers this mod's own escalation tool. |
 | `state.set` (effort-cycle `base`) | Only with effort-cycle installed: while this mod is changing a request's effort, it keeps effort-cycle's record of the engine's own level correct, so a Ctrl+↑/↓ pick is not dropped. It changes nothing else. |
 | `command.run` (`/reasoning`) | Status, one-time overrides and the setting changes listed above. |
-| `ui.render` (`PromptHint`) | Terminal: draws the status line at the left of the hint line under the prompt (`Mode ◆ AUTO  ·  Reasoning ▰▰▰▱▱ HIGH  ·  Limit MAX`), followed by Claude Code's own hint. |
+| `ui.render` (`PromptHint`) | Terminal: draws the status line at the left of the hint line under the prompt (`Mode ◆ AUTO  ·  Reasoning ▰▰▰▱▱ HIGH  ·  Limit MAX  ·  AI UNCLEAR`), followed by Claude Code's own hint. |
 | `ui.render` (`AbovePrompt`) | Desktop app: draws the same line, as plain text, at the left of the band above the input; what other plugins put in that band stays. |
 | `ui.press` (`PromptHint`) | A click on the status line in the terminal: the mode opens the settings pane, the reasoning meter picks the next task's level. |
 | `ui.render` / `ui.press` (pane `reasoning-settings`) | Draws the settings pane and writes the pressed choice to the mod's own `/config` row. |

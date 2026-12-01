@@ -66,7 +66,7 @@ const PANE_ROWS: readonly PaneRow[] = [
   {
     field: 'mode',
     title: 'Working mode',
-    help: 'How the level is chosen. AUTO: as each task needs. SPEED: one level lower, at most HIGH. QUALITY: one level higher, at least MEDIUM. MANUAL: always the level below.',
+    help: 'How the level is chosen. AUTO: as each task needs. SPEED: one level lower, at most HIGH. QUALITY: one level higher, at least MEDIUM (clearly simple tasks such as a short question, a git command or a rename stay LOW). MANUAL: always the level below.',
     options: MODES,
     labelOf: o => MODE_LABEL[o as keyof typeof MODE_LABEL] ?? o,
   },
@@ -167,6 +167,7 @@ function pressedSetting(element: string, s: Settings): { field: Field; value: st
 // person's pick as "changed by /effort", so such a write is corrected to the
 // engine's level (state.set below). Without effort-cycle both read null.
 const KEYS_OVERRIDE = { plugin: 'effort-cycle', key: 'override' } as const
+const KEYS_BASE = { plugin: 'effort-cycle', key: 'base' } as const
 
 type TurnInfo = {
   analysis: Analysis
@@ -326,7 +327,15 @@ export const register: Register = (on, options) => {
     }
 
     // A key pick (even one made mid-task) is applied by effort-cycle itself.
-    if (keys !== undefined) return yield* next(e)
+    // Where effort-cycle runs beneath this mod, it recorded this mod's earlier
+    // level as the engine's (newer engines no longer let the state.set hook
+    // below correct that). Sending it that same level keeps it from taking the
+    // engine's own as a /effort change that drops the pick.
+    if (keys !== undefined) {
+      const seen = await keysBase($, e.model)
+      if (seen !== undefined && e.effort !== keys && seen !== e.effort) return yield* next({ ...e, effort: seen })
+      return yield* next(e)
+    }
     const level = info.escalatedTo ?? info.decision.level
     if (level === undefined || level === e.effort) return yield* next(e)
     rt.injection = { model: e.model, injected: level, engine: e.effort ?? level }
@@ -640,6 +649,16 @@ async function keysChoice($: EngineInterface, model: string): Promise<Level | un
   }
 }
 
+/** The level effort-cycle last recorded as the engine's for this model, if any. */
+async function keysBase($: EngineInterface, model: string): Promise<Level | undefined> {
+  try {
+    const { value } = await $.state.get(KEYS_BASE)
+    return value != null && value.model === model && isLevel(value.level) ? value.level : undefined
+  } catch {
+    return undefined
+  }
+}
+
 type ElementTable = ReturnType<EngineInterface['ui']['resolve']>
 
 /** An icon per working mode, before its name. */
@@ -651,7 +670,7 @@ const MODE_ICON: Record<Settings['mode'], string> = {
 }
 
 /**
- * Mode ◆ AUTO  ·  Reasoning ▰▰▰▱▱ HIGH  ·  Limit MAX, coloured like
+ * Mode ◆ AUTO  ·  Reasoning ▰▰▰▱▱ HIGH  ·  Limit MAX  ·  AI UNCLEAR, coloured like
  * effort-cycle's meter. `clickable`: the mode and the reasoning part are plain
  * Buttons (band-mode / band-level). The desktop app draws a Button as its own
  * native control, with padding and without the colours inside, so there the
@@ -716,6 +735,12 @@ function statusBar(
       )}
       {p !== null && <Text dimColor>{`${SEP}Next ${label(p)}`}</Text>}
       <Text dimColor>{`${SEP}Limit ${limit}`}</Text>
+      <Text dimColor>{`${SEP}AI `}</Text>
+      {settings.aiClassification === 'off' ? (
+        <Text dimColor>OFF</Text>
+      ) : (
+        <Text color="suggestion">{settings.aiClassification.toUpperCase()}</Text>
+      )}
     </Box>
   )
 }

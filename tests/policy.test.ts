@@ -106,9 +106,37 @@ describe('user profiles', () => {
     expect(run(SECURITY, { maxLevel: 'xhigh' }).level).toBe('xhigh')
   })
 
-  test('QUALITY lifts simple work to at least MEDIUM', () => {
-    expect(run(QUESTION, { mode: 'quality' }).level).toBe('medium')
+  test('QUALITY lifts real work by a level, at least MEDIUM', () => {
     expect(run(HARD_DEBUG, { mode: 'quality' }).level).toBe('xhigh')
+    expect(run(FEATURE, { mode: 'quality' }).level).toBe('high')
+    expect(run('Erstelle eine einfache, aber sehr umfangreiche Liste.', { mode: 'quality' }).level).toBe('medium')
+  })
+
+  test('QUALITY keeps clearly simple tasks at the lowest level (no AI needed)', () => {
+    const SIMPLE = [
+      QUESTION,
+      'Was ist ein Hash?',
+      'git push',
+      'commit und push aller commits',
+      'Benenne diese Variable um.',
+      'Rename getUser to fetchUser',
+      'Setze TIMEOUT auf 30',
+      'Ändere den Wert von MAX_RETRIES auf 5',
+      'Change the default port to 8080',
+    ]
+    for (const prompt of SIMPLE) {
+      const d = decide({ analysis: analyze(prompt), settings: parseSettings({ mode: 'quality', aiClassification: 'off' }), model: 'claude-opus-5-5', baseline: 'high' })
+      expect(d.level, prompt).toBe('low')
+    }
+  })
+
+  test('a simple-looking prompt with real difficulty is still raised by QUALITY', () => {
+    expect(run('Was ist hier der schwer reproduzierbare Fehler?', { mode: 'quality' }).level).not.toBe('low')
+    expect(run('Ändere den Timeout im Payment-System in Produktion', { mode: 'quality' }).level).not.toBe('low')
+  })
+
+  test('your own min level still applies to simple tasks', () => {
+    expect(run(QUESTION, { mode: 'quality', minLevel: 'medium' }).level).toBe('medium')
   })
 
   test('SPEED and QUALITY move a task by one level', () => {

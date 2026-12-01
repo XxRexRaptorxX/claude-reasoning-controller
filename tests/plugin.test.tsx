@@ -324,37 +324,53 @@ test('a pick for another model is ignored', async ($, on) => {
   expect(sent.map(s => s.effort)).toEqual(['low'])
 })
 
-// A stand-in for effort-cycle loaded beneath this mod (append tier): like the
-// real one it records the level each main-loop request reaches it with as the
-// engine's `base`, and reports what it saw and what was stored.
+// A stand-in for effort-cycle loaded beneath this mod (append tier), with the
+// real one's logic: it records the level each main-loop request reaches it
+// with as the engine's `base`; a different level means "/effort changed" and
+// drops the key pick; a pick (set here with /pick <level>) is then applied.
 const EFFORT_CYCLE_BENEATH = {
   name: 'effort-cycle',
   tier: 'append',
   register(on) {
+    on('session.start', async ($, e, next) => {
+      await $.command.register({ name: 'pick', description: 'stand-in key pick' })
+      return next(e)
+    })
+    on('command.run', { command: 'pick' }, async ($, e) => {
+      const OVERRIDE = { plugin: 'effort-cycle', key: 'override' } as const
+      await $.state.set(OVERRIDE, { model: 'claude-opus-5-5', level: e.args.trim() })
+      return { text: 'picked' }
+    })
     on('turn.step', async function* ($, e, next) {
       const BASE = { plugin: 'effort-cycle', key: 'base' } as const
-      if (typeof e.effort === 'string') {
+      const OVERRIDE = { plugin: 'effort-cycle', key: 'override' } as const
+      if (typeof e.effort !== 'string') return yield* next(e)
+      const held = (await $.state.get(BASE)).value
+      if (held?.model !== e.model || held.level !== e.effort) {
+        if (held?.model === e.model) await $.state.set(OVERRIDE, null)
         await $.state.set(BASE, { model: e.model, level: e.effort })
-        const stored = (await $.state.get(BASE)).value
-        $.ui.log(`stand-in saw ${e.effort}, stored ${stored?.level}`)
       }
-      return yield* next(e)
+      const chosen = (await $.state.get(OVERRIDE)).value
+      return yield* next(chosen?.model === e.model ? { ...e, effort: chosen.level as 'low' } : e)
     })
   },
 } satisfies Plugin
 
 test(
-  "effort-cycle's record of the engine level stays the engine's while this mod rewrites",
+  'a key pick survives when effort-cycle runs beneath this mod',
   { plugins: [EFFORT_CYCLE_BENEATH] },
   async ($, on) => {
     const sent: Sent[] = []
-    const logs: string[] = []
-    engine(on, sent, logs)
+    engine(on, sent, [])
     await startSession($)
     await $.turn.start({ text: 'Finde und behebe einen schwer reproduzierbaren Fehler in einer bestehenden Codebasis.', turnId: 't1' })
     await step($, 't1', 0)
-    expect(sent.at(-1)?.effort).toBe('high')
-    expect(logs).toContain('stand-in saw high, stored medium')
+    await $.command.run({ command: 'pick', args: 'low', origin: { kind: 'composer' }, presentation: { isFullscreen: false, columns: 100 } })
+    await $.turn.start({ text: 'Finde und behebe einen schwer reproduzierbaren Fehler in einer bestehenden Codebasis.', turnId: 't2' })
+    await step($, 't2', 0)
+    await step($, 't2', 1)
+    // The first task at this mod's HIGH; then the pick, kept for every request.
+    expect(sent.map(s => s.effort)).toEqual(['high', 'low', 'low'])
   },
 )
 
@@ -548,4 +564,23 @@ test('the settings pane explains every setting', async ($, on) => {
     expect(await ui.find({ type: 'Text', text: /after 3 failed tool calls/ })).toBeDefined()
     await ui.unmount()
   }
+})
+
+test('the status line shows the AI classification setting', async ($, on) => {
+  engine(on, [], [])
+  await startSession($)
+  for (const surface of ['terminal', 'desktop'] as const) {
+    const ui = await $.ui.mount({ ...SITE[surface], surface } as never)
+    expect((await ui.find({ type: 'Text', text: /AI $/ }))?.text).toBe('  ·  AI ')
+    expect((await ui.find({ type: 'Text', text: /^UNCLEAR$/ }))?.text).toBe('UNCLEAR')
+    await ui.unmount()
+  }
+})
+
+test('the status line shows AI OFF when it is turned off', { options: { aiClassification: 'off' } }, async ($, on) => {
+  engine(on, [], [])
+  await startSession($)
+  const ui = await $.ui.mount({ ...BAND, surface: 'terminal' } as never)
+  expect((await ui.find({ type: 'Text', text: /^OFF$/ }))?.text).toBe('OFF')
+  await ui.unmount()
 })

@@ -2,7 +2,7 @@
 // the session's own level to the one effort level the turn's requests carry.
 // Pure: every input is passed in, nothing is read or written here.
 
-import { THRESHOLDS, levelForScore, type Analysis } from './classifier'
+import { THRESHOLDS, isClearlySimple, levelForScore, type Analysis } from './classifier'
 import { clampLevel, label, maxOf, minOf, rank, step, type Level } from './levels'
 import { nearestSupported, profileFor, type ModelProfile } from './models'
 import type { RuleEffect } from './rules'
@@ -147,9 +147,14 @@ export function decide(input: DecideInput): Decision {
   }
 
   // 4. Automatic choice.
-  const shifted = analysis.score + mp.shift
+  // A clearly simple task (a short question, a git command, a rename or a
+  // value change) is not lifted by QUALITY: neither its extra level nor its
+  // MEDIUM floor applies. Your own min level and rules still do.
+  const simple = isClearlySimple(analysis)
+  const shifted = analysis.score + (simple && mp.shift > 0 ? 0 : mp.shift)
   const demand = levelForScore(shifted, analysis, mp.allowMaxRule)
   const notes: string[] = []
+  if (simple && (mp.shift > 0 || mp.floor !== undefined)) notes.push('clearly simple task: QUALITY does not raise it')
   let requested: Level
   let source: DecisionSource = 'auto'
   const reasons = [...analysis.traits]
@@ -182,7 +187,7 @@ export function decide(input: DecideInput): Decision {
   }
 
   if (mp.cap !== undefined) requested = minOf(requested, mp.cap)
-  if (mp.floor !== undefined) requested = maxOf(requested, mp.floor)
+  if (mp.floor !== undefined && !simple) requested = maxOf(requested, mp.floor)
   const clamped = clampLevel(requested, bounds.min, bounds.max)
   if (clamped !== requested) notes.push(`${label(requested)} limited to ${label(clamped)} by the settings`)
   requested = clamped
